@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hartelt Fund Management | Impact Dashboard</title>
+
+<!-- Tailwind CSS via CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- FontAwesome via CDN -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<!-- Chart.js via CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          navy:   '#1F2341',
+          navy2:  '#2A2F55',
+          accent: '#ff3200',
+          paper:  '#F6F7F9',
+          line:   '#E7E9EF',
+        },
+        fontFamily: {
+          display: ['Fraunces', 'Georgia', 'serif'],
+          sans:    ['"Instrument Sans"', 'system-ui', 'sans-serif'],
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Instrument Sans', system-ui, sans-serif; background: #F6F7F9; color: #1F2341; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #c9cdda; border-radius: 999px; border: 2px solid #F6F7F9; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .rise { opacity: 0; animation: rise .55s cubic-bezier(.22,.61,.36,1) forwards; }
+
+  .bar-fill { transition: width 1.1s cubic-bezier(.22,.61,.36,1); }
+  .gauge-ring { transition: stroke-dashoffset 1.2s cubic-bezier(.22,.61,.36,1); }
+
+  .modal-backdrop { backdrop-filter: blur(3px); }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(18px) scale(.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .pop { animation: pop .28s cubic-bezier(.22,.61,.36,1) forwards; }
+
+  .dotgrid {
+    background-image: radial-gradient(rgba(255,255,255,.10) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  .nav-item.active { background: rgba(255,50,0,.10); }
+  .nav-item.active .nav-icon { color: #ff3200; }
+  .nav-item.active .nav-label { color: #ffffff; }
+  .nav-item.active::before {
+    content: ''; position: absolute; left: 0; top: 12%; bottom: 12%;
+    width: 3px; border-radius: 0 4px 4px 0; background: #ff3200;
+  }
+
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type="number"] { -moz-appearance: textfield; }
+
+  .field-input {
+    width: 100%; border: 1px solid #E7E9EF; border-radius: 10px; padding: 9px 12px;
+    font-size: 14px; background: #fff; transition: border-color .15s, box-shadow .15s;
+  }
+  .field-input:focus { outline: none; border-color: #1F2341; box-shadow: 0 0 0 3px rgba(31,35,65,.10); }
+  .field-label { font-size: 12.5px; font-weight: 600; color: #4a4f6b; margin-bottom: 5px; display:block; }
+
+  .seg-btn { transition: all .18s; }
+</style>
+</head>
+
+<body class="antialiased">
+
+<div class="flex min-h-screen">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="fixed inset-y-0 left-0 z-30 w-20 lg:w-72 bg-navy text-white flex flex-col shrink-0">
+    <div class="dotgrid border-b border-white/10 px-4 lg:px-6 py-6">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-accent grid place-items-center shrink-0 shadow-lg shadow-accent/20">
+          <span class="font-display font-700 text-white text-xl leading-none">H</span>
+        </div>
+        <div class="hidden lg:block leading-tight">
+          <p class="font-display text-[17px] font-600 tracking-tight">Hartelt</p>
+          <p class="text-[11px] uppercase tracking-[.18em] text-white/55">Fund Management</p>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 px-3 lg:px-4 py-6 space-y-1.5">
+      <p class="hidden lg:block px-3 mb-2 text-[10.5px] font-600 uppercase tracking-[.18em] text-white/35">Navigatie</p>
+
+      <button data-section="A" onclick="switchSection('A')"
+        class="nav-item active relative w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-white/5">
+        <span class="nav-icon w-6 text-center text-white/70 text-[17px]"><i class="fa-solid fa-pen-ruler"></i></span>
+        <span class="nav-label hidden lg:block text-[14px] font-500 text-white/75">Sectie A &middot; Impactanalyse</span>
+      </button>
+
+      <button data-section="B" onclick="switchSection('B')"
+        class="nav-item relative w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-white/5">
+        <span class="nav-icon w-6 text-center text-white/70 text-[17px]"><i class="fa-solid fa-chart-line"></i></span>
+        <span class="nav-label hidden lg:block text-[14px] font-500 text-white/75">Sectie B &middot; Impact Dashboard</span>
+      </button>
+    </nav>
+
+    <div class="px-4 lg:px-6 py-5 border-t border-white/10">
+      <div class="hidden lg:flex items-center gap-2 text-white/45 text-[11.5px]">
+        <i class="fa-solid fa-graduation-cap"></i>
+        <span>Afstudeeronderzoek 2026</span>
+      </div>
+      <div class="lg:hidden text-center text-white/40"><i class="fa-solid fa-graduation-cap"></i></div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="flex-1 ml-20 lg:ml-72 min-h-screen">
+
+    <div class="h-1 bg-gradient-to-r from-accent via-accent to-navy"></div>
+
+    <!-- ========= SECTIE A ========= -->
+    <section id="section-A" class="px-5 sm:px-8 lg:px-12 py-8 lg:py-10 max-w-[1280px] mx-auto">
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
+        <div>
+          <p class="text-accent font-600 text-[12px] uppercase tracking-[.18em] mb-1">Objectniveau</p>
+          <h1 class="font-display text-[34px] lg:text-[40px] leading-none font-600 text-navy">Impactanalyse</h1>
+          <p class="text-[14.5px] text-navy/60 mt-2 max-w-xl">Voer per object de maatschappelijke, vastgoed- en duurzaamheidskenmerken in. De portefeuille wordt direct doorgerekend in het dashboard.</p>
+        </div>
+        <button onclick="openForm()"
+          class="shrink-0 inline-flex items-center gap-2 bg-accent text-white font-600 text-[14px] rounded-xl px-5 py-3 shadow-lg shadow-accent/25 hover:brightness-95 active:scale-[.98] transition">
+          <i class="fa-solid fa-plus"></i> Voeg project toe
+        </button>
+      </div>
+
+      <div id="aStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8"></div>
+
+      <div id="projectList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+
+      <div id="emptyState" class="hidden text-center py-20 border-2 border-dashed border-line rounded-2xl">
+        <div class="mx-auto h-14 w-14 rounded-2xl bg-navy/5 grid place-items-center mb-4">
+          <i class="fa-solid fa-folder-open text-navy/40 text-2xl"></i>
+        </div>
+        <p class="font-display text-xl text-navy font-600">Nog geen projecten</p>
+        <p class="text-navy/55 text-sm mt-1">Voeg een eerste object toe om de analyse te starten.</p>
+      </div>
+    </section>
+
+    <!-- ========= SECTIE B ========= -->
+    <section id="section-B" class="hidden px-5 sm:px-8 lg:px-12 py-8 lg:py-10 max-w-[1280px] mx-auto">
+      <div class="mb-8">
+        <p class="text-accent font-600 text-[12px] uppercase tracking-[.18em] mb-1">Portefeuilleniveau</p>
+        <h1 class="font-display text-[34px] lg:text-[40px] leading-none font-600 text-navy">Impact Dashboard</h1>
+        <p class="text-[14.5px] text-navy/60 mt-2 max-w-xl">Geaggregeerde maatschappelijke en duurzaamheidsimpact van de volledige portefeuille, live berekend uit alle ingevoerde objecten.</p>
+      </div>
+
+      <!-- Totaal overzicht -->
+      <h2 class="font-display text-[20px] font-600 text-navy mb-3">Totaaloverzicht</h2>
+      <div id="totalCards" class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-10"></div>
+
+      <!-- KPI's Care -->
+      <h2 class="font-display text-[20px] font-600 text-navy mb-3">Kernprestatie-indicatoren Care</h2>
+      <div id="careGauges" class="grid grid-cols-2 lg:grid-cols-3 gap-5 mb-10"></div>
+
+      <!-- KPI's PvE-Klassen -->
+      <h2 class="font-display text-[20px] font-600 text-navy mb-1">Kernprestatie-indicatoren PvE-Klassen</h2>
+      <p class="text-[13px] text-navy/55 mb-3">Berekend over de volledige portefeuille (Care en Cure).</p>
+      <div id="pveGauges" class="grid grid-cols-2 gap-5 mb-10 max-w-2xl"></div>
+
+      <!-- Duurzaamheid: Zonnepanelen -->
+      <h2 class="font-display text-[20px] font-600 text-navy mb-3"><i class="fa-solid fa-solar-panel text-accent mr-1.5 text-[17px]"></i> Duurzaamheid: zonnepanelen</h2>
+      <div id="solarCards" class="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-10"></div>
+
+      <!-- Milieu -->
+      <h2 class="font-display text-[20px] font-600 text-navy mb-3"><i class="fa-solid fa-leaf text-accent mr-1.5 text-[17px]"></i> Milieu-installaties, gas en CO2</h2>
+      <div id="milieuCards" class="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-10"></div>
+
+      <!-- Verdieping -->
+      <h2 class="font-display text-[20px] font-600 text-navy mb-3">Verdieping</h2>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">
+        <div class="bg-white rounded-2xl border border-line p-5 shadow-sm">
+          <p class="text-[13px] font-600 text-navy/70 mb-3">Samenstelling portefeuille</p>
+          <div class="relative h-[230px]"><canvas id="chartSplit"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-line p-5 shadow-sm lg:col-span-2">
+          <p class="text-[13px] font-600 text-navy/70 mb-3">Netto toegevoegde bedden per Care-object</p>
+          <div class="relative h-[230px]"><canvas id="chartBeds"></canvas></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+        <div class="bg-white rounded-2xl border border-line p-5 shadow-sm">
+          <p class="text-[13px] font-600 text-navy/70 mb-3">Investering in leefkwaliteit per object (&euro;)</p>
+          <div class="relative h-[260px]"><canvas id="chartInvest"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-line p-5 shadow-sm">
+          <p class="text-[13px] font-600 text-navy/70 mb-3">Sociale gemeenschappelijke ruimte</p>
+          <div id="socialList" class="space-y-4 mt-2"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+        <div class="bg-white rounded-2xl border border-line p-5 shadow-sm">
+          <p class="text-[13px] font-600 text-navy/70 mb-3">CO2-besparing per object (t CO2 per jaar)</p>
+          <div class="relative h-[260px]"><canvas id="chartCO2"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-line p-5 shadow-sm">
+          <p class="text-[13px] font-600 text-navy/70 mb-3">Groene energieopwekking per object (kWh per jaar)</p>
+          <div class="relative h-[260px]"><canvas id="chartEnergy"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============ MODAL FORM ============ -->
+<div id="modal" class="hidden fixed inset-0 z-50 modal-backdrop bg-navy/40 flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+  <div class="pop bg-white w-full max-w-2xl rounded-2xl shadow-2xl my-6">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-line">
+      <h3 id="modalTitle" class="font-display text-[20px] font-600 text-navy">Nieuw project</h3>
+      <button onclick="closeForm()" class="h-9 w-9 rounded-lg hover:bg-paper grid place-items-center text-navy/50 transition">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+
+    <div class="px-6 py-5 max-h-[72vh] overflow-y-auto">
+      <!-- Naam + type -->
+      <div class="grid sm:grid-cols-2 gap-4 mb-5">
+        <div>
+          <label class="field-label">Projectnaam</label>
+          <input id="f_name" type="text" class="field-input" placeholder="bv. Zuiderhoogte">
+        </div>
+        <div>
+          <label class="field-label">Type project</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-type="Care" onclick="setType('Care')"
+              class="seg-btn type-btn rounded-lg border border-line py-[9px] text-[14px] font-600">Care</button>
+            <button type="button" data-type="Cure" onclick="setType('Cure')"
+              class="seg-btn type-btn rounded-lg border border-line py-[9px] text-[14px] font-600">Cure</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARE FIELDS -->
+      <div id="careFields" class="space-y-4">
+        <div class="rounded-xl bg-paper border border-line p-4">
+          <p class="text-[12px] font-700 uppercase tracking-wider text-accent mb-3"><i class="fa-solid fa-bed mr-1"></i> Capaciteit &amp; behoud</p>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="field-label">Netto toegevoegde bedden aan de markt</label>
+              <input id="f_nettoBedden" type="number" class="field-input" placeholder="0">
+            </div>
+            <div>
+              <label class="field-label">Aantal bedden behouden via acquisitie</label>
+              <input id="f_behoudenBedden" type="number" class="field-input" placeholder="0">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label">Onderbouwing dreiging (waarom liep deze capaciteit risico?)</label>
+              <textarea id="f_dreigingOnderbouwing" rows="2" class="field-input" placeholder="Toelichting op de dreiging zoals sluiting of herbestemming"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-paper border border-line p-4">
+          <p class="text-[12px] font-700 uppercase tracking-wider text-accent mb-3"><i class="fa-solid fa-people-group mr-1"></i> Sociale kwaliteit</p>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="field-label">M2 sociale gemeenschappelijke ruimte</label>
+              <input id="f_m2Sociaal" type="number" class="field-input" placeholder="0">
+            </div>
+            <div>
+              <label class="field-label">Percentage van totaal (%)</label>
+              <input id="f_percSociaal" type="number" class="field-input" placeholder="0">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="field-label">Proxy-rapportage sociale interactie</label>
+              <textarea id="f_proxyInteractie" rows="2" class="field-input" placeholder="Beschrijving van gemeten of waargenomen sociale interactie"></textarea>
+            </div>
+            <div>
+              <label class="field-label">NPS-score</label>
+              <input id="f_nps" type="number" class="field-input" placeholder="0">
+            </div>
+            <div>
+              <label class="field-label">Bezettingsgraad (%)</label>
+              <input id="f_bezettingsgraad" type="number" class="field-input" placeholder="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-paper border border-line p-4">
+          <p class="text-[12px] font-700 uppercase tracking-wider text-accent mb-3"><i class="fa-solid fa-location-dot mr-1"></i> Locatie</p>
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input id="f_zorgvraagdruk" type="checkbox" class="h-5 w-5 rounded accent-accent">
+            <span class="text-[14px] text-navy">Ligt in regio met zorgvraagdruk</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- CURE FIELDS -->
+      <div id="cureFields" class="space-y-4 hidden">
+        <div class="rounded-xl bg-paper border border-line p-4">
+          <p class="text-[12px] font-700 uppercase tracking-wider text-accent mb-3"><i class="fa-solid fa-stethoscope mr-1"></i> Eerstelijnszorg</p>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="field-label">M2 gerealiseerde praktijkruimte in tekortregio's</label>
+              <input id="f_m2Praktijk" type="number" class="field-input" placeholder="0">
+            </div>
+            <div>
+              <label class="field-label">Nieuwe cli&euml;nten geholpen bij huisarts</label>
+              <input id="f_nieuweClienten" type="number" class="field-input" placeholder="0">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHARED: PvE-normen -->
+      <div class="rounded-xl bg-navy/[.03] border border-line p-4 mt-4">
+        <p class="text-[12px] font-700 uppercase tracking-wider text-navy/60 mb-3"><i class="fa-solid fa-clipboard-check mr-1"></i> PvE-normen (alle types)</p>
+        <div class="space-y-3">
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input id="f_ventilatieB" type="checkbox" class="h-5 w-5 rounded accent-accent">
+            <span class="text-[14px] text-navy">Ventilatie voldoet aan PvE Klasse B of hoger</span>
+          </label>
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input id="f_decibelB" type="checkbox" class="h-5 w-5 rounded accent-accent">
+            <span class="text-[14px] text-navy">Decibelniveau voldoet aan PvE Klasse B-norm of lager</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- SHARED: Leefkwaliteit & betaalbaarheid -->
+      <div class="rounded-xl bg-paper border border-line p-4 mt-4">
+        <p class="text-[12px] font-700 uppercase tracking-wider text-navy/60 mb-3"><i class="fa-solid fa-wind mr-1"></i> Leefkwaliteit &amp; betaalbaarheid (alle types)</p>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="field-label">Investering in luchtkwaliteit (&euro;)</label>
+            <input id="f_investLucht" type="number" class="field-input" placeholder="0">
+          </div>
+          <div>
+            <label class="field-label">Investering in decibelverlaging (&euro;)</label>
+            <input id="f_investDecibel" type="number" class="field-input" placeholder="0">
+          </div>
+          <div>
+            <label class="field-label">Total cost of tenant (&euro;)</label>
+            <input id="f_totalCostTenant" type="number" class="field-input" placeholder="0">
+          </div>
+          <div class="flex items-end">
+            <label class="flex items-center gap-3 cursor-pointer pb-2">
+              <input id="f_betaalbaar" type="checkbox" class="h-5 w-5 rounded accent-accent">
+              <span class="text-[14px] text-navy">Object is betaalbaar</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHARED: Zonnepanelen -->
+      <div class="rounded-xl bg-paper border border-line p-4 mt-4">
+        <p class="text-[12px] font-700 uppercase tracking-wider text-accent mb-3"><i class="fa-solid fa-solar-panel mr-1"></i> Zonnepanelen (alle types)</p>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="field-label">Aantal toegevoegde zonnepanelen</label>
+            <input id="f_aantalZonnepanelen" type="number" class="field-input" placeholder="0">
+          </div>
+          <div>
+            <label class="field-label">Kosten zonnepanelen (&euro;)</label>
+            <input id="f_kostenZonnepanelen" type="number" class="field-input" placeholder="0">
+          </div>
+          <div>
+            <label class="field-label">Geschatte jaarlijkse groene energieopwekking (kWh)</label>
+            <input id="f_groeneEnergie" type="number" class="field-input" placeholder="0">
+          </div>
+          <div>
+            <label class="field-label">Terugverdientijd zonnepanelen (jaren)</label>
+            <input id="f_terugverdienZon" type="number" step="0.1" class="field-input" placeholder="0">
+          </div>
+        </div>
+      </div>
+
+      <!-- SHARED: Milieu-installaties & gasbesparing -->
+      <div class="rounded-xl bg-paper border border-line p-4 mt-4">
+        <p class="text-[12px] font-700 uppercase tracking-wider text-accent mb-3"><i class="fa-solid fa-leaf mr-1"></i> Milieu-installaties &amp; gasbesparing (alle types)</p>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="field-label">Milieu-installatiekosten (&euro;)</label>
+            <input id="f_milieuKosten" type="number" class="field-input" placeholder="0">
+          </div>
+          <div>
+            <label class="field-label">Jaarlijkse gasbesparing (m&sup3;)</label>
+            <input id="f_gasbesparing" type="number" class="field-input" placeholder="0">
+          </div>
+          <div>
+            <label class="field-label">Jaarlijkse CO2-besparing (t CO2)</label>
+            <input id="f_co2Besparing" type="number" step="0.1" class="field-input" placeholder="0">
+          </div>
+          <div>
+            <label class="field-label">Terugverdientijd milieu-installatie (jaren)</label>
+            <input id="f_terugverdienMilieu" type="number" step="0.1" class="field-input" placeholder="0">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-end gap-3 px-6 py-4 border-t border-line bg-paper rounded-b-2xl">
+      <button onclick="closeForm()" class="px-4 py-2.5 rounded-xl text-[14px] font-600 text-navy/70 hover:bg-white transition">Annuleren</button>
+      <button onclick="saveProject()" class="px-5 py-2.5 rounded-xl text-[14px] font-600 bg-navy text-white hover:bg-navy2 transition inline-flex items-center gap-2">
+        <i class="fa-solid fa-check"></i> Opslaan
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   STATE MANAGEMENT
+   ============================================================ */
+let portfolio = [
+  {
+    id: 1, name: 'Zuiderhoogte', type: 'Care',
+    nettoBedden: 84, behoudenBedden: 32,
+    dreigingOnderbouwing: 'Verouderd verzorgingshuis met sluitingsrisico door niet halen brandveiligheidsnormen.',
+    m2Sociaal: 640, percSociaal: 14, proxyInteractie: 'Gedeelde huiskamers en wekelijkse activiteiten, hoge deelname gemeten.',
+    nps: 47, bezettingsgraad: 96, zorgvraagdruk: true,
+    ventilatieB: true, decibelB: true,
+    investLucht: 180000, investDecibel: 95000, betaalbaar: true, totalCostTenant: 1240000,
+    aantalZonnepanelen: 220, kostenZonnepanelen: 88000, groeneEnergie: 79000, terugverdienZon: 7.5,
+    milieuKosten: 145000, gasbesparing: 24000, co2Besparing: 43, terugverdienMilieu: 9
+  },
+  {
+    id: 2, name: 'Parkzicht Residentie', type: 'Care',
+    nettoBedden: 56, behoudenBedden: 0,
+    dreigingOnderbouwing: 'Nieuwbouw, geen bestaande capaciteit behouden.',
+    m2Sociaal: 410, percSociaal: 11, proxyInteractie: 'Centrale ontmoetingsruimte met restaurantfunctie voor de wijk.',
+    nps: 38, bezettingsgraad: 89, zorgvraagdruk: false,
+    ventilatieB: true, decibelB: false,
+    investLucht: 120000, investDecibel: 40000, betaalbaar: false, totalCostTenant: 980000,
+    aantalZonnepanelen: 140, kostenZonnepanelen: 56000, groeneEnergie: 50000, terugverdienZon: 8.2,
+    milieuKosten: 90000, gasbesparing: 15000, co2Besparing: 27, terugverdienMilieu: 10.5
+  },
+  {
+    id: 3, name: 'Huisartsenpost Westwijk', type: 'Cure',
+    m2Praktijk: 720, nieuweClienten: 2150,
+    ventilatieB: true, decibelB: true,
+    investLucht: 65000, investDecibel: 22000, betaalbaar: true, totalCostTenant: 540000,
+    aantalZonnepanelen: 60, kostenZonnepanelen: 24000, groeneEnergie: 21000, terugverdienZon: 6.8,
+    milieuKosten: 38000, gasbesparing: 6000, co2Besparing: 11, terugverdienMilieu: 8
+  }
+];
+
+let editingId = null;
+let currentType = 'Care';
+let charts = {};
+
+/* helpers */
+const fmt   = n => Number(n || 0).toLocaleString('nl-NL');
+const euro  = n => '\u20AC ' + Number(n || 0).toLocaleString('nl-NL');
+const num   = id => { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? 0 : v; };
+const val   = id => document.getElementById(id).value.trim();
+const chk   = id => document.getElementById(id).checked;
+
+/* ============================================================
+   NAVIGATIE (SPA)
+   ============================================================ */
+function switchSection(s){
+  document.getElementById('section-A').classList.toggle('hidden', s !== 'A');
+  document.getElementById('section-B').classList.toggle('hidden', s !== 'B');
+  document.querySelectorAll('.nav-item').forEach(b =>
+    b.classList.toggle('active', b.dataset.section === s));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (s === 'B') renderDashboard();
+}
+
+/* ============================================================
+   FORMULIER (toevoegen / bewerken)
+   ============================================================ */
+function setType(t){
+  currentType = t;
+  document.getElementById('careFields').classList.toggle('hidden', t !== 'Care');
+  document.getElementById('cureFields').classList.toggle('hidden', t !== 'Cure');
+  document.querySelectorAll('.type-btn').forEach(b => {
+    const on = b.dataset.type === t;
+    b.classList.toggle('bg-navy', on);
+    b.classList.toggle('text-white', on);
+    b.classList.toggle('border-navy', on);
+    b.classList.toggle('text-navy', !on);
+  });
+}
+
+function openForm(project = null){
+  editingId = project ? project.id : null;
+  document.getElementById('modalTitle').textContent = project ? 'Project bewerken' : 'Nieuw project';
+
+  const textIds = ['f_name','f_nettoBedden','f_behoudenBedden','f_dreigingOnderbouwing','f_m2Sociaal',
+    'f_percSociaal','f_proxyInteractie','f_nps','f_bezettingsgraad','f_m2Praktijk','f_nieuweClienten',
+    'f_investLucht','f_investDecibel','f_totalCostTenant',
+    'f_aantalZonnepanelen','f_kostenZonnepanelen','f_groeneEnergie','f_terugverdienZon',
+    'f_milieuKosten','f_gasbesparing','f_co2Besparing','f_terugverdienMilieu'];
+  textIds.forEach(i => document.getElementById(i).value = '');
+  ['f_zorgvraagdruk','f_ventilatieB','f_decibelB','f_betaalbaar'].forEach(i => document.getElementById(i).checked = false);
+
+  setType(project ? project.type : 'Care');
+
+  if (project){
+    // gedeelde velden (alle types)
+    document.getElementById('f_name').value = project.name || '';
+    document.getElementById('f_ventilatieB').checked = !!project.ventilatieB;
+    document.getElementById('f_decibelB').checked = !!project.decibelB;
+    document.getElementById('f_investLucht').value = project.investLucht ?? '';
+    document.getElementById('f_investDecibel').value = project.investDecibel ?? '';
+    document.getElementById('f_totalCostTenant').value = project.totalCostTenant ?? '';
+    document.getElementById('f_betaalbaar').checked = !!project.betaalbaar;
+    document.getElementById('f_aantalZonnepanelen').value = project.aantalZonnepanelen ?? '';
+    document.getElementById('f_kostenZonnepanelen').value = project.kostenZonnepanelen ?? '';
+    document.getElementById('f_groeneEnergie').value = project.groeneEnergie ?? '';
+    document.getElementById('f_terugverdienZon').value = project.terugverdienZon ?? '';
+    document.getElementById('f_milieuKosten').value = project.milieuKosten ?? '';
+    document.getElementById('f_gasbesparing').value = project.gasbesparing ?? '';
+    document.getElementById('f_co2Besparing').value = project.co2Besparing ?? '';
+    document.getElementById('f_terugverdienMilieu').value = project.terugverdienMilieu ?? '';
+
+    if (project.type === 'Care'){
+      document.getElementById('f_nettoBedden').value = project.nettoBedden ?? '';
+      document.getElementById('f_behoudenBedden').value = project.behoudenBedden ?? '';
+      document.getElementById('f_dreigingOnderbouwing').value = project.dreigingOnderbouwing ?? '';
+      document.getElementById('f_m2Sociaal').value = project.m2Sociaal ?? '';
+      document.getElementById('f_percSociaal').value = project.percSociaal ?? '';
+      document.getElementById('f_proxyInteractie').value = project.proxyInteractie ?? '';
+      document.getElementById('f_nps').value = project.nps ?? '';
+      document.getElementById('f_bezettingsgraad').value = project.bezettingsgraad ?? '';
+      document.getElementById('f_zorgvraagdruk').checked = !!project.zorgvraagdruk;
+    } else {
+      document.getElementById('f_m2Praktijk').value = project.m2Praktijk ?? '';
+      document.getElementById('f_nieuweClienten').value = project.nieuweClienten ?? '';
+    }
+  }
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+function closeForm(){
+  document.getElementById('modal').classList.add('hidden');
+}
+
+function saveProject(){
+  const name = val('f_name');
+  if (!name){ alert('Vul een projectnaam in.'); return; }
+
+  // gedeelde velden voor zowel Care als Cure
+  const base = {
+    id: editingId || Date.now(),
+    name, type: currentType,
+    ventilatieB: chk('f_ventilatieB'),
+    decibelB: chk('f_decibelB'),
+    investLucht: num('f_investLucht'),
+    investDecibel: num('f_investDecibel'),
+    totalCostTenant: num('f_totalCostTenant'),
+    betaalbaar: chk('f_betaalbaar'),
+    aantalZonnepanelen: num('f_aantalZonnepanelen'),
+    kostenZonnepanelen: num('f_kostenZonnepanelen'),
+    groeneEnergie: num('f_groeneEnergie'),
+    terugverdienZon: num('f_terugverdienZon'),
+    milieuKosten: num('f_milieuKosten'),
+    gasbesparing: num('f_gasbesparing'),
+    co2Besparing: num('f_co2Besparing'),
+    terugverdienMilieu: num('f_terugverdienMilieu')
+  };
+
+  let project;
+  if (currentType === 'Care'){
+    project = { ...base,
+      nettoBedden: num('f_nettoBedden'),
+      behoudenBedden: num('f_behoudenBedden'),
+      dreigingOnderbouwing: val('f_dreigingOnderbouwing'),
+      m2Sociaal: num('f_m2Sociaal'),
+      percSociaal: num('f_percSociaal'),
+      proxyInteractie: val('f_proxyInteractie'),
+      nps: num('f_nps'),
+      bezettingsgraad: num('f_bezettingsgraad'),
+      zorgvraagdruk: chk('f_zorgvraagdruk')
+    };
+  } else {
+    project = { ...base,
+      m2Praktijk: num('f_m2Praktijk'),
+      nieuweClienten: num('f_nieuweClienten')
+    };
+  }
+
+  if (editingId){
+    const idx = portfolio.findIndex(p => p.id === editingId);
+    if (idx > -1) portfolio[idx] = project;
+  } else {
+    portfolio.push(project);
+  }
+
+  closeForm();
+  renderProjectList();
+  renderDashboard();
+}
+
+function editProject(id){
+  const p = portfolio.find(x => x.id === id);
+  if (p) openForm(p);
+}
+
+function deleteProject(id){
+  const p = portfolio.find(x => x.id === id);
+  if (p && confirm('Project "' + p.name + '" verwijderen?')){
+    portfolio = portfolio.filter(x => x.id !== id);
+    renderProjectList();
+    renderDashboard();
+  }
+}
+
+/* ============================================================
+   SECTIE A: RENDER PROJECTLIJST
+   ============================================================ */
+function renderProjectList(){
+  const list = document.getElementById('projectList');
+  const empty = document.getElementById('emptyState');
+  list.innerHTML = '';
+  empty.classList.toggle('hidden', portfolio.length !== 0);
+
+  const care = portfolio.filter(p => p.type === 'Care').length;
+  const cure = portfolio.filter(p => p.type === 'Cure').length;
+  const betaalbaar = portfolio.filter(p => p.betaalbaar).length;
+  const strip = [
+    { l: 'Objecten', v: portfolio.length, i: 'fa-building' },
+    { l: 'Care', v: care, i: 'fa-house-medical' },
+    { l: 'Cure', v: cure, i: 'fa-user-doctor' },
+    { l: 'Betaalbaar', v: betaalbaar, i: 'fa-hand-holding-heart' },
+  ];
+  document.getElementById('aStrip').innerHTML = strip.map(s => `
+    <div class="bg-white border border-line rounded-xl px-4 py-3 flex items-center gap-3">
+      <span class="h-9 w-9 rounded-lg bg-navy/5 grid place-items-center text-navy/60"><i class="fa-solid ${s.i}"></i></span>
+      <div><p class="font-display text-[22px] leading-none font-600 text-navy">${s.v}</p>
+      <p class="text-[11.5px] text-navy/50 mt-0.5">${s.l}</p></div>
+    </div>`).join('');
+
+  portfolio.forEach((p, idx) => {
+    const isCare = p.type === 'Care';
+    const badgeColor = isCare ? 'bg-accent/10 text-accent' : 'bg-navy/10 text-navy';
+
+    let metrics = '';
+    if (isCare){
+      metrics = `
+        <div class="grid grid-cols-2 gap-y-2.5 gap-x-3 text-[13px]">
+          ${rowMetric('Netto bedden', fmt(p.nettoBedden))}
+          ${rowMetric('Behouden bedden', fmt(p.behoudenBedden))}
+          ${rowMetric('Bezetting', (p.bezettingsgraad || 0) + '%')}
+          ${rowMetric('NPS', fmt(p.nps))}
+        </div>`;
+    } else {
+      metrics = `
+        <div class="grid grid-cols-2 gap-y-2.5 gap-x-3 text-[13px]">
+          ${rowMetric('Praktijk m2', fmt(p.m2Praktijk))}
+          ${rowMetric('Nieuwe cli\u00ebnten', fmt(p.nieuweClienten))}
+        </div>`;
+    }
+
+    const tags = `
+      <div class="flex flex-wrap gap-1.5 mt-3">
+        ${tag(p.ventilatieB, 'Ventilatie B+')}
+        ${tag(p.decibelB, 'Decibel B')}
+        ${tag(p.betaalbaar, 'Betaalbaar')}
+        ${isCare ? tag(p.zorgvraagdruk, 'Zorgvraagdruk') : ''}
+      </div>`;
+
+    const card = document.createElement('div');
+    card.className = 'rise bg-white border border-line rounded-2xl p-5 shadow-sm hover:shadow-md transition';
+    card.style.animationDelay = (idx * 70) + 'ms';
+    card.innerHTML = `
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <span class="inline-block text-[10.5px] font-700 uppercase tracking-wider px-2 py-0.5 rounded ${badgeColor} mb-2">${p.type}</span>
+          <h3 class="font-display text-[19px] font-600 text-navy leading-tight">${p.name}</h3>
+        </div>
+        <div class="flex gap-1">
+          <button onclick="editProject(${p.id})" class="h-8 w-8 rounded-lg hover:bg-paper grid place-items-center text-navy/50 transition"><i class="fa-solid fa-pen"></i></button>
+          <button onclick="deleteProject(${p.id})" class="h-8 w-8 rounded-lg hover:bg-accent/10 grid place-items-center text-navy/50 hover:text-accent transition"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+      ${metrics}
+      ${tags}
+      <div class="mt-4 pt-3 border-t border-line grid grid-cols-2 gap-2 text-[12px]">
+        <div class="flex items-center gap-2 text-navy/55"><i class="fa-solid fa-solar-panel text-accent/70"></i><span>${fmt(p.aantalZonnepanelen)} panelen</span></div>
+        <div class="flex items-center gap-2 text-navy/55 justify-end"><i class="fa-solid fa-leaf text-accent/70"></i><span>${fmt(p.co2Besparing)} t CO2</span></div>
+      </div>`;
+    list.appendChild(card);
+  });
+}
+
+function rowMetric(label, value){
+  return `<div><p class="text-navy/45 text-[11.5px]">${label}</p><p class="font-600 text-navy">${value}</p></div>`;
+}
+function tag(active, label){
+  return active
+    ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200"><i class="fa-solid fa-check text-[9px] mr-1"></i>${label}</span>`
+    : `<span class="text-[11px] px-2 py-0.5 rounded-full bg-gray-50 text-gray-400 border border-line"><i class="fa-solid fa-minus text-[9px] mr-1"></i>${label}</span>`;
+}
+
+/* ============================================================
+   KPI BEREKENING (portefeuilleniveau)
+   ============================================================ */
+function weightedAvg(arr, valKey, weightKey){
+  let wsum = 0, vsum = 0;
+  arr.forEach(p => {
+    const w = Number(p[weightKey]) || 0;
+    const v = Number(p[valKey]) || 0;
+    if (w > 0){ wsum += w; vsum += w * v; }
+  });
+  return wsum > 0 ? vsum / wsum : 0;
+}
+
+function calculateKPIs(){
+  const care = portfolio.filter(p => p.type === 'Care');
+  const cure = portfolio.filter(p => p.type === 'Cure');
+  const total = portfolio.length;
+  const sum = (arr, k) => arr.reduce((s, p) => s + (Number(p[k]) || 0), 0);
+
+  return {
+    care, cure, total,
+    // totaaloverzicht
+    totaalNettoBedden:    sum(care, 'nettoBedden'),
+    totaalBehoudenBedden: sum(care, 'behoudenBedden'),
+    aantalBetaalbaar:     portfolio.filter(p => p.betaalbaar).length,
+    totaalNieuweClienten: sum(cure, 'nieuweClienten'),
+    // Care
+    gemBezetting:        care.length ? sum(care, 'bezettingsgraad') / care.length : 0,
+    percZorgvraagdruk:   care.length ? care.filter(p => p.zorgvraagdruk).length / care.length * 100 : 0,
+    percBetaalbaar:      total ? portfolio.filter(p => p.betaalbaar).length / total * 100 : 0,
+    // PvE-Klassen over de volledige portefeuille (Care + Cure)
+    percVentilatie:      total ? portfolio.filter(p => p.ventilatieB).length / total * 100 : 0,
+    percDecibel:         total ? portfolio.filter(p => p.decibelB).length / total * 100 : 0,
+    // zonnepanelen
+    totaalZonnepanelen:  sum(portfolio, 'aantalZonnepanelen'),
+    totaalKostenZon:     sum(portfolio, 'kostenZonnepanelen'),
+    totaalGroeneEnergie: sum(portfolio, 'groeneEnergie'),
+    gemTerugverdienZon:  weightedAvg(portfolio, 'terugverdienZon', 'kostenZonnepanelen'),
+    // milieu
+    totaalMilieuKosten:  sum(portfolio, 'milieuKosten'),
+    totaalGas:           sum(portfolio, 'gasbesparing'),
+    totaalCO2:           sum(portfolio, 'co2Besparing'),
+    gemTerugverdienMilieu: weightedAvg(portfolio, 'terugverdienMilieu', 'milieuKosten'),
+    // leefkwaliteit
+    totaalLucht:         sum(portfolio, 'investLucht'),
+    totaalDecibelInvest: sum(portfolio, 'investDecibel'),
+  };
+}
+
+/* count-up animatie */
+function animateValue(el, end, decimals = 0, suffix = '', prefix = ''){
+  const start = 0, dur = 900, t0 = performance.now();
+  function step(now){
+    const p = Math.min((now - t0) / dur, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const cur = start + (end - start) * eased;
+    el.textContent = prefix + cur.toLocaleString('nl-NL', {
+      minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ============================================================
+   HERBRUIKBARE RENDER-HELPERS
+   ============================================================ */
+function buildGauges(containerId, arr){
+  const R = 52, C = 2 * Math.PI * R;
+  const el = document.getElementById(containerId);
+  el.innerHTML = arr.map((g, i) => {
+    const pct = Math.max(0, Math.min(100, g.value));
+    return `
+    <div class="rise bg-white border border-line rounded-2xl p-5 shadow-sm flex flex-col items-center text-center" style="animation-delay:${i*80}ms">
+      <div class="relative h-[130px] w-[130px]">
+        <svg viewBox="0 0 130 130" class="h-full w-full -rotate-90">
+          <circle cx="65" cy="65" r="${R}" fill="none" stroke="#E7E9EF" stroke-width="11"/>
+          <circle class="gauge-ring" cx="65" cy="65" r="${R}" fill="none" stroke="#ff3200" stroke-width="11"
+            stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}"
+            data-target="${C * (1 - pct/100)}"/>
+        </svg>
+        <div class="absolute inset-0 grid place-items-center">
+          <span class="font-display text-[28px] font-600 text-navy gauge-num" data-end="${pct}">0%</span>
+        </div>
+      </div>
+      <p class="text-[13.5px] font-600 text-navy mt-3 leading-tight">${g.label}</p>
+      <p class="text-[11.5px] text-navy/45 mt-1">${g.hint}</p>
+    </div>`;
+  }).join('');
+  requestAnimationFrame(() => {
+    el.querySelectorAll('.gauge-ring').forEach(r => r.style.strokeDashoffset = r.dataset.target);
+  });
+  el.querySelectorAll('.gauge-num').forEach(n => animateValue(n, parseFloat(n.dataset.end), 0, '%'));
+}
+
+function buildMetricCards(containerId, arr){
+  const el = document.getElementById(containerId);
+  el.innerHTML = arr.map((m, i) => `
+    <div class="rise bg-white border border-line rounded-2xl p-5 shadow-sm" style="animation-delay:${i*70}ms">
+      <span class="h-10 w-10 rounded-xl bg-accent/10 grid place-items-center text-accent mb-4"><i class="fa-solid ${m.icon}"></i></span>
+      <p class="font-display text-[28px] leading-none font-600 text-navy count"
+         data-end="${m.value}" data-dec="${m.decimals || 0}" data-pre="${m.prefix || ''}" data-suf="${m.suffix || ''}">0</p>
+      <p class="text-[13px] text-navy/65 mt-2 font-500">${m.label}</p>
+      <p class="text-[11.5px] text-navy/40 mt-0.5">${m.sub || ''}</p>
+    </div>`).join('');
+  el.querySelectorAll('.count').forEach(c =>
+    animateValue(c, parseFloat(c.dataset.end), parseInt(c.dataset.dec), c.dataset.suf, c.dataset.pre));
+}
+
+/* ============================================================
+   SECTIE B: RENDER DASHBOARD
+   ============================================================ */
+function renderDashboard(){
+  const k = calculateKPIs();
+
+  /* --- Totaalkaarten --- */
+  const totals = [
+    { label: 'Totaal netto toegevoegde bedden', value: k.totaalNettoBedden, icon: 'fa-bed', sub: '+ ' + fmt(k.totaalBehoudenBedden) + ' behouden via acquisitie' },
+    { label: 'Betaalbare zorgcomplexen', value: k.aantalBetaalbaar, icon: 'fa-hand-holding-heart', sub: 'van ' + k.total + ' objecten in portefeuille' },
+    { label: 'Nieuwe cli\u00ebnten bij huisarts', value: k.totaalNieuweClienten, icon: 'fa-user-plus', sub: 'gerealiseerd via Cure-objecten' },
+  ];
+  document.getElementById('totalCards').innerHTML = totals.map((t, i) => `
+    <div class="rise relative overflow-hidden bg-navy text-white rounded-2xl p-6 shadow-lg" style="animation-delay:${i*80}ms">
+      <div class="dotgrid absolute inset-0 opacity-40"></div>
+      <div class="relative">
+        <div class="flex items-center justify-between mb-4">
+          <span class="h-11 w-11 rounded-xl bg-white/10 grid place-items-center text-accent text-lg"><i class="fa-solid ${t.icon}"></i></span>
+        </div>
+        <p class="font-display text-[44px] leading-none font-600 count" data-end="${t.value}">0</p>
+        <p class="text-[13.5px] text-white/70 mt-2 font-500">${t.label}</p>
+        <p class="text-[11.5px] text-white/45 mt-1">${t.sub}</p>
+      </div>
+    </div>`).join('');
+  document.querySelectorAll('#totalCards .count').forEach(el =>
+    animateValue(el, parseFloat(el.dataset.end)));
+
+  /* --- Care gauges --- */
+  buildGauges('careGauges', [
+    { label: 'Gem. bezettingsgraad', value: k.gemBezetting, hint: 'bedden in Care-objecten' },
+    { label: 'Portefeuille in zorgvraagdrukregio', value: k.percZorgvraagdruk, hint: 'aandeel Care-objecten' },
+    { label: 'Betaalbare objecten', value: k.percBetaalbaar, hint: 'aandeel volledige portefeuille' },
+  ]);
+
+  /* --- PvE-Klassen gauges (volledige portefeuille) --- */
+  buildGauges('pveGauges', [
+    { label: 'Ventilatie PvE Klasse B of hoger', value: k.percVentilatie, hint: 'Care en Cure samen' },
+    { label: 'Decibel binnen PvE Klasse B-norm', value: k.percDecibel, hint: 'Care en Cure samen' },
+  ]);
+
+  /* --- Zonnepanelen --- */
+  buildMetricCards('solarCards', [
+    { label: 'Toegevoegde zonnepanelen', value: k.totaalZonnepanelen, icon: 'fa-solar-panel', sub: 'totaal over de portefeuille' },
+    { label: 'Totale kosten zonnepanelen', value: k.totaalKostenZon, prefix: '\u20AC ', icon: 'fa-euro-sign', sub: 'investering in opwekking' },
+    { label: 'Opgewekte groene energie', value: k.totaalGroeneEnergie, suffix: ' kWh', icon: 'fa-bolt', sub: 'geschat per jaar' },
+    { label: 'Gem. terugverdientijd', value: k.gemTerugverdienZon, decimals: 1, suffix: ' jr', icon: 'fa-clock-rotate-left', sub: 'gewogen naar kosten per project' },
+  ]);
+
+  /* --- Milieu --- */
+  buildMetricCards('milieuCards', [
+    { label: 'Milieu-installatiekosten', value: k.totaalMilieuKosten, prefix: '\u20AC ', icon: 'fa-screwdriver-wrench', sub: 'totale investering' },
+    { label: 'Besparing gasverbruik', value: k.totaalGas, suffix: ' m\u00B3', icon: 'fa-fire-flame-simple', sub: 'per jaar' },
+    { label: 'CO2-besparing', value: k.totaalCO2, decimals: 1, suffix: ' t', icon: 'fa-leaf', sub: 'ton CO2 per jaar' },
+    { label: 'Gem. terugverdientijd', value: k.gemTerugverdienMilieu, decimals: 1, suffix: ' jr', icon: 'fa-clock-rotate-left', sub: 'gewogen naar kosten per project' },
+  ]);
+
+  /* --- Sociale ruimte lijst (Care) --- */
+  const socialEl = document.getElementById('socialList');
+  if (k.care.length === 0){
+    socialEl.innerHTML = `<p class="text-navy/40 text-sm">Geen Care-objecten beschikbaar.</p>`;
+  } else {
+    const maxPct = Math.max(...k.care.map(p => p.percSociaal || 0), 1);
+    socialEl.innerHTML = k.care.map(p => {
+      const w = Math.min(100, (p.percSociaal || 0) / maxPct * 100);
+      return `
+      <div>
+        <div class="flex justify-between text-[13px] mb-1">
+          <span class="text-navy font-500">${p.name}</span>
+          <span class="text-navy/60">${fmt(p.m2Sociaal)} m2 &middot; ${p.percSociaal || 0}%</span>
+        </div>
+        <div class="h-2.5 bg-paper rounded-full overflow-hidden border border-line">
+          <div class="bar-fill h-full bg-navy rounded-full" style="width:0%" data-w="${w}"></div>
+        </div>
+      </div>`;
+    }).join('');
+    requestAnimationFrame(() => {
+      socialEl.querySelectorAll('.bar-fill').forEach(b => b.style.width = b.dataset.w + '%');
+    });
+  }
+
+  renderCharts(k);
+}
+
+/* ============================================================
+   CHARTS (Chart.js)
+   ============================================================ */
+function renderCharts(k){
+  Object.values(charts).forEach(c => c && c.destroy());
+  Chart.defaults.font.family = 'Instrument Sans';
+  Chart.defaults.color = '#5b607a';
+
+  charts.split = new Chart(document.getElementById('chartSplit'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Care', 'Cure'],
+      datasets: [{ data: [k.care.length, k.cure.length], backgroundColor: ['#ff3200', '#1F2341'], borderWidth: 0, hoverOffset: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '64%',
+      plugins: { legend: { position: 'bottom', labels: { padding: 16, usePointStyle: true, pointStyle: 'circle' } } } }
+  });
+
+  charts.beds = new Chart(document.getElementById('chartBeds'), {
+    type: 'bar',
+    data: { labels: k.care.map(p => p.name),
+      datasets: [{ label: 'Netto toegevoegde bedden', data: k.care.map(p => p.nettoBedden || 0), backgroundColor: '#ff3200', borderRadius: 8, maxBarThickness: 46 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#EEF0F5' } } } }
+  });
+
+  charts.invest = new Chart(document.getElementById('chartInvest'), {
+    type: 'bar',
+    data: { labels: portfolio.map(p => p.name),
+      datasets: [
+        { label: 'Luchtkwaliteit', data: portfolio.map(p => p.investLucht || 0), backgroundColor: '#1F2341', borderRadius: 6, maxBarThickness: 30 },
+        { label: 'Decibelverlaging', data: portfolio.map(p => p.investDecibel || 0), backgroundColor: '#ff3200', borderRadius: 6, maxBarThickness: 30 }
+      ] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', padding: 14 } } },
+      scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 10 } } },
+        y: { beginAtZero: true, grid: { color: '#EEF0F5' }, ticks: { callback: v => '\u20AC' + (v/1000) + 'k' } } } }
+  });
+
+  charts.co2 = new Chart(document.getElementById('chartCO2'), {
+    type: 'bar',
+    data: { labels: portfolio.map(p => p.name),
+      datasets: [{ label: 'CO2-besparing (t)', data: portfolio.map(p => p.co2Besparing || 0), backgroundColor: '#1F2341', borderRadius: 8, maxBarThickness: 40 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 10 } } },
+        y: { beginAtZero: true, grid: { color: '#EEF0F5' } } } }
+  });
+
+  charts.energy = new Chart(document.getElementById('chartEnergy'), {
+    type: 'bar',
+    data: { labels: portfolio.map(p => p.name),
+      datasets: [{ label: 'Groene energie (kWh)', data: portfolio.map(p => p.groeneEnergie || 0), backgroundColor: '#ff3200', borderRadius: 8, maxBarThickness: 40 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 10 } } },
+        y: { beginAtZero: true, grid: { color: '#EEF0F5' }, ticks: { callback: v => (v/1000) + 'k' } } } }
+  });
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+  renderProjectList();
+  renderDashboard();
+  switchSection('A');
+});
+</script>
+</body>
+</html>
